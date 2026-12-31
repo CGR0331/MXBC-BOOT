@@ -1076,6 +1076,9 @@ jobs:
           grep -n 'SUSFS_ENABLE_LOG' "$DEF.orig" 2>/dev/null || true
           # 关闭日志后 #else 分支缺 SUSFS_LOGI_RL 空宏，fs/susfs.c 第 82、153 行会隐式声明报错
           python3 "$GITHUB_WORKSPACE/scripts/susfs_fixes/fix_log_macros.py"
+          # KernelSU 侧的 sucompat 日志不受该 CONFIG 管辖，开机每起一个进程打一条，另行静音
+          cd "$KERNEL_ROOT"
+          python3 "$GITHUB_WORKSPACE/scripts/susfs_fixes/silence_ksu_log.py"
 
       - name: 禁用 FinaSU 独立 Path Hide
         if: inputs.ksu_variant == 'FinaSU' && inputs.ksu_mode != '禁用KSU'
