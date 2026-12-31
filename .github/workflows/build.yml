@@ -1074,6 +1074,8 @@ jobs:
           fi
           grep -n 'SUSFS_ENABLE_LOG' "$DEF"
           grep -n 'SUSFS_ENABLE_LOG' "$DEF.orig" 2>/dev/null || true
+          # 关闭日志后 #else 分支缺 SUSFS_LOGI_RL 空宏，fs/susfs.c 第 82、153 行会隐式声明报错
+          python3 "$GITHUB_WORKSPACE/scripts/susfs_fixes/fix_log_macros.py"
 
       - name: 禁用 FinaSU 独立 Path Hide
         if: inputs.ksu_variant == 'FinaSU' && inputs.ksu_mode != '禁用KSU'
