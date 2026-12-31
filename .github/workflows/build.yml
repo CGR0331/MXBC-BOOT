@@ -2434,6 +2434,32 @@ jobs:
             cp ./Image ./bootimgs/Image
             echo "kpimg appended, Image size: $(stat -c%s ./Image)"
           fi
+
+          # 版本串与构建时间硬断言：只要对不上就立刻中止，杜绝带着错串出包
+          EXPECT_VERSION="5.15.197-android13-8-00017-g6a42d5ffa908-ab15936251"
+          EXPECT_TIME="#1 SMP PREEMPT Fri Jul 24 09:15:28 UTC 2026"
+
+          HAVE_VER=$(strings -a ./Image | grep -F -c -- "$EXPECT_VERSION" || true)
+          HAVE_TIME=$(strings -a ./Image | grep -F -c -- "$EXPECT_TIME" || true)
+
+          if [ "${HAVE_VER:-0}" -lt 1 ]; then
+            echo "::error::版本串不符：期望 $EXPECT_VERSION"
+            echo "::error::实际 banner：$(strings -a ./Image | grep -F -m1 'Linux version' || echo '未找到 Linux version')"
+            exit 1
+          fi
+          if [ "${HAVE_TIME:-0}" -lt 1 ]; then
+            echo "::error::构建时间不符：期望 $EXPECT_TIME"
+            echo "::error::实际 banner：$(strings -a ./Image | grep -F -m1 'Linux version' || echo '未找到 Linux version')"
+            exit 1
+          fi
+          if strings -a ./Image | grep -qF "5.15.227"; then
+            echo "::error::镜像里残留真实 LTS 子版本 5.15.227，SUBLEVEL 未掰到伪装值"
+            exit 1
+          fi
+          echo "版本串校验通过: $EXPECT_VERSION"
+          echo "构建时间校验通过: $EXPECT_TIME"
+          echo "无真实子版本泄漏"
+
           gzip -n -k -f -9 ./Image > ./Image.gz
 
       - name: 生成 ksud ramdisk
@@ -2481,6 +2507,23 @@ jobs:
           $MKBOOTIMG --header_version 4 --kernel Image.gz --ramdisk ramdisk.cpio.gz --output boot-gz.img
           $AVBTOOL add_hash_footer --partition_name boot --partition_size $((64 * 1024 * 1024)) --image boot-gz.img --algorithm SHA256_RSA2048 --key $BOOT_SIGN_KEY_PATH
           cp ./boot-gz.img ../${{ inputs.android_version }}-${{ inputs.kernel_version }}.${NAME_SUBLEVEL}-${{ inputs.os_patch_level }}-boot-gz.img
+
+      - name: 复核 boot 镜像内的版本串
+        working-directory: bootimgs
+        run: |
+          set -euo pipefail
+          EXPECT_VERSION="5.15.197-android13-8-00017-g6a42d5ffa908-ab15936251"
+          EXPECT_TIME="#1 SMP PREEMPT Fri Jul 24 09:15:28 UTC 2026"
+          gunzip -c Image.gz > /tmp/Image.verify
+          HAVE_VER=$(strings -a /tmp/Image.verify | grep -F -c -- "$EXPECT_VERSION" || true)
+          HAVE_TIME=$(strings -a /tmp/Image.verify | grep -F -c -- "$EXPECT_TIME" || true)
+          if [ "${HAVE_VER:-0}" -lt 1 ] || [ "${HAVE_TIME:-0}" -lt 1 ]; then
+            echo "::error::boot 镜像内的版本串或构建时间不符，中止打包"
+            echo "::error::实际 banner：$(strings -a /tmp/Image.verify | grep -F -m1 'Linux version' || echo '未找到 Linux version')"
+            exit 1
+          fi
+          rm -f /tmp/Image.verify
+          echo "boot 镜像复核通过: $EXPECT_VERSION / $EXPECT_TIME"
 
       - name: 生成配套 vbmeta
         working-directory: bootimgs
