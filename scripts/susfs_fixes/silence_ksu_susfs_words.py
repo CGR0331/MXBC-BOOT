@@ -25,6 +25,11 @@ CALL = re.compile(
 
 SUFFIX_NEEDLE = "susfs_inline_hook"
 HANDLER_NEEDLE = "registered handler for"
+FEATURE_NAME_FROM = "susfs_inline_hook"
+FEATURE_NAME_TO = "sfs_inline_hook"
+
+# feature 名表里的字面量，init 打印会把它拼到 "Initialized on: ... " 后面
+FEATURE_LITERAL = re.compile(r'"(?:[^"\\]|\\.)*' + re.escape(FEATURE_NAME_FROM) + r'(?:[^"\\]|\\.)*"')
 
 
 def split_statements(text: str):
@@ -58,9 +63,22 @@ def patch_file(path: pathlib.Path) -> tuple[int, int]:
         return stmt
 
     new_text = CALL.sub(repl, text)
+
+    # feature 名字面量单独处理：它不是打印语句里的后缀，而是名字表本身
+    global NAME_HITS
+    new_text, name_hits = FEATURE_LITERAL.subn(
+        lambda m: m.group(0).replace(FEATURE_NAME_FROM, FEATURE_NAME_TO), new_text
+    )
+    if name_hits:
+        NAME_HITS += name_hits
+        print(f"{path}: feature 名字面量 {name_hits} 处")
+
     if new_text != text:
         path.write_text(new_text, encoding="utf-8", errors="surrogateescape")
     return suffix_hits, handler_hits
+
+
+NAME_HITS = 0
 
 
 def main() -> int:
@@ -79,7 +97,7 @@ def main() -> int:
         total_suffix += s
         total_handler += h
 
-    print(f"合计：后缀 {total_suffix} 处，注册日志 {total_handler} 处")
+    print(f"合计：后缀 {total_suffix} 处，注册日志 {total_handler} 处，feature 名 {NAME_HITS} 处")
 
     # 复核：源码里不应再出现 susfs_inline_hook 的打印语句
     leftover = []
@@ -97,7 +115,7 @@ def main() -> int:
         for item in leftover[:20]:
             print(f"::warning::{item}", file=sys.stderr)
 
-    if total_suffix == 0 and total_handler == 0:
+    if total_suffix == 0 and total_handler == 0 and NAME_HITS == 0:
         print("::warning::本轮未命中任何目标，上游结构可能已变化", file=sys.stderr)
 
     print("susfs 字样清理完成（warning 即未命中，据日志再调）")
