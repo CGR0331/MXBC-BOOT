@@ -55,6 +55,11 @@ on:
       version:
         required: false
         type: string
+      build_id:
+        description: "自动生成版本串时使用的 ab 构建号后八位（留空则本次构建随机）"
+        required: false
+        type: string
+        default: "15936251"
       revision:
         required: false
         type: string
@@ -2165,7 +2170,16 @@ jobs:
           # CVE 补丁链已按上游真实 SUBLEVEL 判定完毕，这里才改版本号。
           # Makefile 的 SUBLEVEL 决定 KERNELVERSION、vdso .note.Linux 与 vermagic，
           # 设成目标值后 uname 与 vdso 不再需要运行时覆盖。
-          sed -i 's/^SUBLEVEL = .*/SUBLEVEL = 197/' Makefile
+          # 只有显式给出完整版本串时才把 SUBLEVEL 掰到串里的子版本；
+          # 未给串时保留源码里的真实 LTS 子版本，让 uname 与实际代码一致。
+          VER_STR="${{ inputs.version }}"
+          if [ -n "$(printf '%s' "$VER_STR" | tr -d '[:space:]')" ]; then
+            SUB_FIX=$(printf '%s' "$VER_STR" | sed -E 's/^[0-9]+\.[0-9]+\.([0-9]+).*/\1/')
+            echo "版本串指定子版本: $SUB_FIX"
+            sed -i "s/^SUBLEVEL = .*/SUBLEVEL = ${SUB_FIX}/" Makefile
+          else
+            echo "未指定版本串，保留源码真实子版本"
+          fi
           grep -n '^SUBLEVEL = ' Makefile
           grep -n '^PATCHLEVEL = ' Makefile
 
@@ -2202,9 +2216,15 @@ jobs:
             sed -i '/^CONFIG_LOCALVERSION=/ s/="\([^"]*\)"/="'"$CLEAN_VERSION"'"/' ./common/arch/arm64/configs/gki_defconfig
           elif [ ! -f "build/build.sh" ]; then
             cd ./common
-            BID="ab$((RANDOM % 90000000 + 10000000))"
+            BID_INPUT="${{ inputs.build_id }}"
+            if [ -n "$BID_INPUT" ]; then
+              BID="ab${BID_INPUT}"
+            else
+              BID="ab$((RANDOM % 90000000 + 10000000))"
+            fi
             GHASH=$(git rev-parse --verify HEAD | cut -c1-13)
             case "${{ inputs.android_version }}-${{ inputs.kernel_version }}" in
+              "android13-5.15") KMI_TAG="android13-8" ;;
               "android14-6.1")  KMI_TAG="android14-11" ;;
               "android15-6.6")  KMI_TAG="android15-8" ;;
               "android16-6.12") KMI_TAG="android16-5" ;;
@@ -2216,7 +2236,7 @@ jobs:
               sed -i "\$s|echo \"\$res\"|echo \"${KMI_LOCAL}\"|" ./scripts/setlocalversion 2>/dev/null || true
               sed -i "/^CONFIG_LOCALVERSION=/ s/=\"[^\"]*\"/=\"${KMI_LOCAL}\"/" ./arch/arm64/configs/gki_defconfig 2>/dev/null || true
             else
-              SUFFIX="-${KMI_TAG}-g${GHASH}-${BID}"
+              SUFFIX="-${KMI_TAG}-00017-g${GHASH}-${BID}"
               perl -i -0777 -pe 's/(.*)echo "\$\{KERNELVERSION\}\$\{file_localversion\}\$\{config_localversion\}\$\{LOCALVERSION\}\$\{scm_version\}"/$1echo "\$\{KERNELVERSION\}'"${SUFFIX}"'\$\{config_localversion\}"/s' ./scripts/setlocalversion 2>/dev/null || true
             fi
           fi
