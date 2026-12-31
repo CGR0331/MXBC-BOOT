@@ -1063,6 +1063,18 @@ jobs:
           SUB_LEVEL: ${{ inputs.sub_level }}
         run: bash "$GITHUB_WORKSPACE/scripts/susfs_fixes/apply.sh"
 
+      - name: 编译期关闭 SUSFS 内核日志
+        if: env.ENABLE_SUSFS == 'true'
+        working-directory: ${{ env.KERNEL_ROOT }}/common
+        run: |
+          set -euo pipefail
+          DEF="arch/arm64/configs/gki_defconfig"
+          if ! grep -qx '# CONFIG_KSU_SUSFS_ENABLE_LOG is not set' "$DEF"; then
+            printf '\n# CONFIG_KSU_SUSFS_ENABLE_LOG is not set\n' >> "$DEF"
+          fi
+          grep -n 'SUSFS_ENABLE_LOG' "$DEF"
+          grep -n 'SUSFS_ENABLE_LOG' "$DEF.orig" 2>/dev/null || true
+
       - name: 禁用 FinaSU 独立 Path Hide
         if: inputs.ksu_variant == 'FinaSU' && inputs.ksu_mode != '禁用KSU'
         working-directory: ${{ env.KERNEL_ROOT }}
