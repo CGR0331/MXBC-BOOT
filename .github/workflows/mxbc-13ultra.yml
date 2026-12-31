@@ -1,0 +1,39 @@
+name: 小米13ultra内核构建
+
+permissions:
+  contents: write
+  actions: write
+
+on:
+  workflow_dispatch:
+    inputs:
+      manager_version:
+        description: "管理器构建版本"
+        required: true
+        type: choice
+        options:
+          - "最新正式版"
+          - "最新版本"
+        default: "最新正式版"
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    with:
+      android_version: "android13"
+      kernel_version: "5.15"
+      sub_level: "X"
+      display_sub: "197"
+      version: "5.15.197-android13-8-00017-g6a42d5ffa908-ab15936251"
+      build_time: "Fri Jul 24 09:15:28 UTC 2026"
+      os_patch_level: "lts"
+      ksu_variant: "SukiSU-Nova"
+      build_channel: ${{ inputs.manager_version == '最新版本' && '最新 (HEAD)' || '正式 (Release)' }}
+      ksu_commit: ${{ inputs.manager_version == '最新版本' && '' || '1c7a221d1b6fe8bc673376c7591b9b4cacf769e9' }}
+      use_zram: true
+      use_bbg: true
+      use_net_enhance: true
+      use_kpm: true
+      enable_susfs: true
+      ksu_mode: "开启"
+      artifact_upload_mode: "上传全部"
