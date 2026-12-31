@@ -2164,7 +2164,7 @@ jobs:
           # 那个值会让 static key 置位、把 susfs_spoof_uname 拉进 newuname 热路径。
           # 配置清空后 key 恒为 false，功能在、代码不执行。
           CONFIG_KSU_SUSFS_SPOOF_UNAME=y
-          CONFIG_KSU_SUSFS_ENABLE_LOG=y
+          # CONFIG_KSU_SUSFS_ENABLE_LOG is not set
           CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y
           CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y
           CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
@@ -2466,6 +2466,10 @@ jobs:
           fi
           if strings -a ./Image | grep -qF "5.15.227"; then
             echo "::error::镜像里残留真实 LTS 子版本 5.15.227，SUBLEVEL 未掰到伪装值"
+            exit 1
+          fi
+          if strings -a ./Image | grep -qF "susfs:["; then
+            echo "::error::镜像里仍有 SUSFS_LOGI 格式串，CONFIG_KSU_SUSFS_ENABLE_LOG 未真正关闭"
             exit 1
           fi
           echo "版本串校验通过: $EXPECT_VERSION"
