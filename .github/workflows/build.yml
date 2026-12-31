@@ -1079,6 +1079,8 @@ jobs:
           # KernelSU 侧的 sucompat 日志不受该 CONFIG 管辖，开机每起一个进程打一条，另行静音
           cd "$KERNEL_ROOT"
           python3 "$GITHUB_WORKSPACE/scripts/susfs_fixes/silence_ksu_log.py"
+          # 收尾两句：Initialized 里的 +susfs_inline_hook 后缀、extension 注册日志
+          python3 "$GITHUB_WORKSPACE/scripts/susfs_fixes/silence_ksu_susfs_words.py"
 
       - name: 禁用 FinaSU 独立 Path Hide
         if: inputs.ksu_variant == 'FinaSU' && inputs.ksu_mode != '禁用KSU'
