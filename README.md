@@ -31,8 +31,8 @@
 | 项 | 值 | 落地方式 |
 |---|---|---|
 | 内核分支 | android13-5.15 | `android_version: android13` / `kernel_version: 5.15` |
-| 子版本 | 永远取最新 LTS | `sub_level: X`，构建时从 `common/Makefile` 的 `SUBLEVEL` 读实际值 |
-| UTS 版本串 | `5.15.197-android13-8-00017-g6a42d5ffa908-ab15936251` | `version` 输入 → `CLEAN_VERSION` + `KERNELVERSION` |
+| 子版本 | 内核代码取最新 LTS，`uname` 报串里的 197 | `sub_level: X` 让同步跟最新；`version` 有值时 `SUBLEVEL` 掰到 197，与伪装串一致 |
+| UTS 版本串 | `5.15.197-android13-8-00017-g6a42d5ffa908-ab15936251` | `version` 输入 → `CLEAN_VERSION` + `KERNELVERSION`，并同步把 `SUBLEVEL` 掰到串里的 197 |
 | 构建时间 | `Fri Jul 24 09:15:28 UTC 2026` | `build_time` → `KBUILD_BUILD_TIMESTAMP` 与 `UTS_VERSION` |
 | 管理器 | SukiSU-Nova | `ksu_variant: SukiSU-Nova` |
 | SUSFS | 开启 | `enable_susfs: true` → 分支走 `builtin` |

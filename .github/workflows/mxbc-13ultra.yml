@@ -24,7 +24,7 @@ jobs:
       kernel_version: "5.15"
       sub_level: "X"
       display_sub: "197"
-      version: ""
+      version: "5.15.197-android13-8-00017-g6a42d5ffa908-ab15936251"
       build_id: "15936251"
       build_time: "Fri Jul 24 09:15:28 UTC 2026"
       os_patch_level: "lts"
