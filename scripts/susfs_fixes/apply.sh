@@ -1351,8 +1351,12 @@ for header in ("linux/kernfs.h", "linux/magic.h"):
     inc = "#include <%s>" % header
     if inc not in s:
         s = s.replace("#include <linux/version.h>", "#include <linux/version.h>\n" + inc, 1)
-anchor = "\tif (uid < 10000) {\n\t\treturn false;\n\t}\n"
-inject = anchor + """
+anchors = [
+    "\tif (uid < 10000) {\n\t\treturn false;\n\t}\n",
+    "\tif (uid < 10000)\n\t\treturn false;\n",
+    "\tif (uid < 10000) {\n\t\treturn false;\n\t}\n\n",
+]
+inject = """
 \t/* KSU_SYS_KERNELSU_HIDE: /sys/module/kernelsu 对非特权进程一律不可见 */
 \tif (inode && inode->i_sb && inode->i_sb->s_magic == SYSFS_MAGIC) {
 \t\tstruct kernfs_node *__kn = inode->i_private;
@@ -1362,9 +1366,14 @@ inject = anchor + """
 \t\t\treturn true;
 \t}
 """
-if anchor not in s:
+matched = None
+for a in anchors:
+    if a in s:
+        matched = a
+        break
+if matched is None:
     raise SystemExit("::error::fs/susfs.c 的 uid 判定锚点缺失，注入中止")
-s = s.replace(anchor, inject, 1)
+s = s.replace(matched, matched + inject, 1)
 open(p, "w", encoding="utf-8").write(s)
 print("fs/susfs.c: 已加 /sys/module/kernelsu 内核侧隐藏")
 PY

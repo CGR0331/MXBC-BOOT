@@ -313,9 +313,13 @@ jobs:
           ANYKERNEL_BRANCH="gki-2.0"
 
           echo "克隆 AnyKernel3（上游 LingLuo17/AnyKernel3）..."
-          if ! clone_with_retry https://github.com/LingLuo17/AnyKernel3.git AnyKernel3 -b "$ANYKERNEL_BRANCH"; then
-            echo "::warning::LingLuo17/AnyKernel3 的 $ANYKERNEL_BRANCH 分支不可用，回落默认分支"
-            clone_with_retry https://github.com/LingLuo17/AnyKernel3.git AnyKernel3
+          ANYKERNEL_REPO="https://github.com/LingLuo17/AnyKernel3.git"
+          if git ls-remote --exit-code --heads "$ANYKERNEL_REPO" "$ANYKERNEL_BRANCH" >/dev/null 2>&1; then
+            echo "上游存在分支 $ANYKERNEL_BRANCH"
+            clone_with_retry "$ANYKERNEL_REPO" AnyKernel3 -b "$ANYKERNEL_BRANCH"
+          else
+            echo "上游无 $ANYKERNEL_BRANCH 分支，直接取默认分支"
+            clone_with_retry "$ANYKERNEL_REPO" AnyKernel3
           fi
           rm -rf AnyKernel3/.git
 
