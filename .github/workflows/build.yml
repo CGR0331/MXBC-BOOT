@@ -2211,10 +2211,16 @@ jobs:
           CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
           CONFIG_KSU_SUSFS_SUS_MAP=y
           EOF
-          # 排查结束，把 PRIORITY_UID_FILTER 也开回来：崩因已确认是 susfs_config 里
-          # 残留的 uname_value，与这一项无关。热路径那行 printk 已在上面静音。
+          # PRIORITY_UID_FILTER 保持关闭：
+          # 它只负责把指定 uid 从 getpriority/setpriority/ioprio_get/ioprio_set 里隐藏，
+          # 开启后这些调用在普通进程会经过 seccomp 用户态通知，
+          # 留下 notif 计数与 setpriority/getpriority 返回值不一致的痕迹。
+          # 它与 sus 挂载隐藏完全无关，关掉不影响 hide_sus_mounts_for_all_procs。
           if grep -qsE '^[[:space:]]*config[[:space:]]+KSU_SUSFS_PRIORITY_UID_FILTER([[:space:]]|$)' "$KERNEL_ROOT/KernelSU/kernel/Kconfig"; then
-            echo "CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y" >> "$DEFCONFIG"
+            if ! grep -qx '# CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER is not set' "$DEFCONFIG"; then
+              printf '\n# CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER is not set\n' >> "$DEFCONFIG"
+            fi
+            grep -n 'PRIORITY_UID_FILTER' "$DEFCONFIG" || true
           fi
 
       - name: 将内核子版本号固定为目标值
