@@ -30,7 +30,7 @@ jobs:
       os_patch_level: "lts"
       ksu_variant: "SukiSU-Nova"
       build_channel: ${{ inputs.manager_version == '最新版本' && '最新 (HEAD)' || '正式 (Release)' }}
-      ksu_commit: ${{ inputs.manager_version == '最新版本' && '' || '1c7a221d1b6fe8bc673376c7591b9b4cacf769e9' }}
+      ksu_commit: ${{ inputs.manager_version != '最新版本' && '1c7a221d1b6fe8bc673376c7591b9b4cacf769e9' || '' }}
       use_zram: true
       use_bbg: true
       use_net_enhance: true
