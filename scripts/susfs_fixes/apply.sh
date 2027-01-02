@@ -298,6 +298,40 @@ normalize_priority_uid_filter_guard() {
 normalize_priority_uid_filter_guard
 echo "已把 PRIORITY_UID_FILTER 开关归一化为 CONFIG_KSU_SUSFS"
 
+# ---- 关闭 KSU_SUSFS_PRIORITY_UID_FILTER ----
+# 该选项默认 y，开启后 getpriority/setpriority/ioprio_get/ioprio_set 在普通进程里
+# 会经过 seccomp 用户态通知，留下 notif 计数与返回值不一致的痕迹（B6）。
+# 它只管 uid 隐藏，与 sus 挂载隐藏完全无关，关掉不影响 hide_sus_mounts_for_all_procs。
+disable_priority_uid_filter() {
+  local kconfig="$KERNEL_ROOT/KernelSU/kernel/Kconfig"
+  if [[ -f "$kconfig" ]] && grep -qE '^[[:space:]]*config[[:space:]]+KSU_SUSFS_PRIORITY_UID_FILTER' "$kconfig"; then
+    python3 - "$kconfig" <<'PYEOF'
+import re, sys
+
+path = sys.argv[1]
+text = open(path, encoding="utf-8").read()
+block = re.compile(r"config\s+KSU_SUSFS_PRIORITY_UID_FILTER\b(?:\n(?!config\s).*)*")
+
+def flip(match):
+    body = match.group(0)
+    body = re.sub(r"^(\s*)default\s+y\s*$", r"\1default n", body, count=1, flags=re.M)
+    return body
+
+updated = block.sub(flip, text, count=1)
+if updated != text:
+    open(path, "w", encoding="utf-8", newline="\n").write(updated)
+    print("KSU_SUSFS_PRIORITY_UID_FILTER 默认值改为 n")
+else:
+    print("KSU_SUSFS_PRIORITY_UID_FILTER 默认值已是 n，跳过")
+PYEOF
+  fi
+  grep -Rqs 'KSU_SUSFS_PRIORITY_UID_FILTER' ./fs/susfs.c && \
+    echo "  fs/susfs.c 的条件编译块保留，Kconfig 关闭后不参与编译"
+}
+
+disable_priority_uid_filter
+echo "已关闭 KSU_SUSFS_PRIORITY_UID_FILTER，getpriority/setpriority 不再走 seccomp 通知"
+
 # 兼容缺少 VMA padding 接口的 5.10.66～209、5.15.74～144 和 6.1.25～68
 if grep -qF 'VMA_PAD_START(vma)' "$SUSFS_PATCH" \
   && ! grep -Rqs 'VMA_PAD_START' ./include/linux; then

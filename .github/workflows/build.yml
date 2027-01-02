@@ -1063,6 +1063,40 @@ jobs:
           SUB_LEVEL: ${{ inputs.sub_level }}
         run: bash "$GITHUB_WORKSPACE/scripts/susfs_fixes/apply.sh"
 
+      - name: 关闭 SUSFS PRIORITY_UID_FILTER
+        if: env.ENABLE_SUSFS == 'true'
+        working-directory: ${{ env.KERNEL_ROOT }}/common
+        run: |
+          set -euo pipefail
+          DEF="arch/arm64/configs/gki_defconfig"
+          # 该选项默认 y。开启后 getpriority/setpriority 在普通进程走 seccomp 用户态通知，
+          # 会留下 notif 计数与 setpriority/getpriority 返回值不一致的痕迹。
+          # 它只负责 uid 隐藏，与 sus 挂载隐藏无关；关掉不影响 hide_sus_mounts_for_all_procs。
+          if ! grep -qx '# CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER is not set' "$DEF"; then
+            printf '\n# CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER is not set\n' >> "$DEF"
+          fi
+          grep -n 'PRIORITY_UID_FILTER' "$DEF"
+          KCONFIG="${{ env.KERNEL_ROOT }}/KernelSU/kernel/Kconfig"
+          if [ -f "$KCONFIG" ]; then
+            python3 - "$KCONFIG" <<'PYEOF'
+          import re, sys
+
+          path = sys.argv[1]
+          text = open(path, encoding="utf-8").read()
+          block = re.compile(r"config\s+KSU_SUSFS_PRIORITY_UID_FILTER\b(?:\n(?!config\s).*)*")
+          updated = block.sub(
+              lambda m: re.sub(r"^(\s*)default\s+y\s*$", r"\1default n", m.group(0), count=1, flags=re.M),
+              text, count=1)
+          if updated != text:
+              open(path, "w", encoding="utf-8", newline="\n").write(updated)
+              print("Kconfig: KSU_SUSFS_PRIORITY_UID_FILTER default -> n")
+          else:
+              print("Kconfig: 默认值已为 n")
+          PYEOF
+          fi
+          # 断言：源码里的条件编译块还在，但配置已关，编译期不会带入
+          grep -q 'CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER' fs/susfs.c && echo "susfs.c 引用保留，配置已关闭"
+
       - name: 编译期关闭 SUSFS 内核日志
         if: env.ENABLE_SUSFS == 'true'
         working-directory: ${{ env.KERNEL_ROOT }}/common
