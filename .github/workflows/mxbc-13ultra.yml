@@ -30,7 +30,9 @@ jobs:
       os_patch_level: "lts"
       ksu_variant: "SukiSU-Nova"
       build_channel: ${{ inputs.manager_version == '最新版本' && '最新 (HEAD)' || '正式 (Release)' }}
-      ksu_commit: ${{ inputs.manager_version != '最新版本' && '1c7a221d1b6fe8bc673376c7591b9b4cacf769e9' || '' }}
+      # 留空：正式版由 build.yml 去查 SukiSU-Nova 最新 release 的 target_commitish，
+      # 最新版保持空走 main HEAD。不再在这里钉死 hash。
+      ksu_commit: ""
       use_zram: true
       use_bbg: true
       use_net_enhance: true

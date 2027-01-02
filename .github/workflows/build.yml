@@ -504,7 +504,6 @@ jobs:
         if: inputs.ksu_mode != '禁用KSU'
         working-directory: ${{ env.KERNEL_ROOT }}
         env:
-          KSU_COMMIT: ${{ inputs.ksu_commit }}
           KSU_CERT_SIZE: ${{ inputs.ksu_cert_size }}
           KSU_CERT_HASH: ${{ inputs.ksu_cert_hash }}
         run: |
@@ -607,6 +606,26 @@ jobs:
                 git -C KernelSU sparse-checkout set kernel uapi
                 git -C KernelSU checkout -q --detach "$ref"
               }
+              # 正式版通道：不钉死 hash，改取 SukiSU-Nova 最新 release 的 target_commitish。
+              # 最新版通道：KSU_COMMIT 保持空，直接跟随 main HEAD。
+              BUILD_CHANNEL_INPUT="${{ inputs.build_channel }}"
+              if [ -z "$KSU_COMMIT" ] && [ "$BUILD_CHANNEL_INPUT" = "正式 (Release)" ]; then
+                REL_JSON=$(curl -fsSL --retry 3 --retry-delay 3 --max-time 30 "$SUKISU_API/releases/latest" 2>/dev/null || true)
+                if [ -n "$REL_JSON" ]; then
+                  REL_INFO=$(printf '%s' "$REL_JSON" | python3 -c 'import json,sys;d=json.load(sys.stdin);t=(d.get("tag_name") or "").strip();s=(d.get("target_commitish") or "").strip();print((t+"|"+s) if (len(s)==40 and all(c in "0123456789abcdef" for c in s)) else "")' 2>/dev/null || true)
+                  REL_TAG_NOW="${REL_INFO%%|*}"
+                  REL_SHA_NOW="${REL_INFO##*|}"
+                  if [ -n "$REL_SHA_NOW" ] && [ "$REL_SHA_NOW" != "$REL_INFO" ]; then
+                    KSU_COMMIT="$REL_SHA_NOW"
+                    echo "KSU_COMMIT=$KSU_COMMIT" >> "$GITHUB_ENV"
+                    echo "SukiSU-Nova 最新正式版 $REL_TAG_NOW -> $REL_SHA_NOW"
+                  fi
+                fi
+                if [ -z "$KSU_COMMIT" ]; then
+                  echo "::warning::未能解析 SukiSU-Nova 最新正式版提交，回落到 $BRANCH 分支"
+                fi
+              fi
+
               for attempt in 1 2 3; do
                 if clone_sukisu "$BRANCH"; then
                   break
@@ -618,6 +637,22 @@ jobs:
                 echo "::warning::拉取 SukiSU-Nova ($BRANCH) 失败（第 $attempt/3 次），10 秒后重试..."
                 sleep 10
               done
+
+              # 解析出正式版提交后，把工作树切到该提交，
+              # 否则 clone 的是 builtin 分支最新，KSU_COMMIT 只影响版本号数字。
+              if [ -n "$KSU_COMMIT" ]; then
+                if ! git -C KernelSU cat-file -e "$KSU_COMMIT^{commit}" 2>/dev/null; then
+                  git -C KernelSU fetch --depth 1 origin "$KSU_COMMIT" 2>/dev/null \
+                    || git -C KernelSU fetch origin "+refs/tags/*:refs/tags/*" "+refs/heads/*:refs/remotes/origin/*" 2>/dev/null \
+                    || true
+                fi
+                if git -C KernelSU cat-file -e "$KSU_COMMIT^{commit}" 2>/dev/null; then
+                  git -C KernelSU checkout -q --detach "$KSU_COMMIT"
+                  echo "SukiSU-Nova 已切到提交 $KSU_COMMIT（实际 HEAD $(git -C KernelSU rev-parse HEAD)）"
+                else
+                  echo "::warning::目标提交 $KSU_COMMIT 拉不下来，沿用 $BRANCH 分支最新"
+                fi
+              fi
 
               # 挂载到内核驱动树（等价于上游 kernel/setup.sh，避免其全量 git clone）
               DRIVER_DIR="$KERNEL_ROOT/common/drivers"
