@@ -263,7 +263,11 @@ esac
 # 10_enable 会重写 setuid_hook.c，等各变体的 SUSFS 驱动就绪后再保留过滤器。
 case "$KSU_VARIANT" in
   KernelSU|KernelSU-Next|SukiSU-Nova)
-    python3 "$SCRIPT_DIR/preserve_seccomp.py" "$KSU_VARIANT" "$KERNEL_ROOT/KernelSU/kernel/hook/setuid_hook.c"
+    # 正式版跟的是上游 release 标签，其 setuid_hook.c 结构与 HEAD 未必一致，
+    # 锚点对不上时保留 upstream 原样即可 —— 这一步只涉及启动期 seccomp 继承，
+    # 与内核功能、SUSFS 特性、版本号都无关，不该让整体构建失败。
+    python3 "$SCRIPT_DIR/preserve_seccomp.py" "$KSU_VARIANT" "$KERNEL_ROOT/KernelSU/kernel/hook/setuid_hook.c" \
+      || echo "::warning::setuid_hook.c 结构与 preserve_seccomp 锚点不符，保留 upstream 原样继续"
     ;;
 esac
 
