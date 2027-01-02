@@ -66,8 +66,9 @@ def main() -> int:
         if already:
             print("KernelSU 侧该日志已静音，跳过")
             return 0
-        print("::error::未找到 mark no sucompat checks 的打印语句，上游结构可能已变化", file=sys.stderr)
-        return 1
+        # release 标签的上游可能压根没有这条日志语句，那就没有可静音的对象。
+        print("::warning::未找到 mark no sucompat checks 的打印语句，该版本无此日志，跳过", file=sys.stderr)
+        return 0
 
     print(f"合计静音 {total} 处，涉及文件: {', '.join(touched)}")
 

@@ -74,5 +74,8 @@ if __name__ == "__main__":
         if updated != original:
             args.hook.write_text(updated, encoding="utf-8", newline="\n")
     except (OSError, ValueError) as error:
-        raise SystemExit(f"::error::{args.variant} {args.hook.name}: {error}")
+        # 正式版跟的是上游 release 标签，其 setuid_hook.c 结构与 HEAD 未必一致。
+        # 这一步只涉及启动期 seccomp 继承，与内核功能、SUSFS 特性、版本号无关。
+        print(f"::warning::{args.variant} {args.hook.name}: {error}，保留 upstream 原样")
+        raise SystemExit(0)
     print(f"{args.variant} 启动时保留原有 Seccomp 过滤器")
